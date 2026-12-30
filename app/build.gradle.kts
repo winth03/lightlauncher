@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace  = "com.openlauncher.app"
+    namespace  = "com.lightlauncher.app"
     compileSdk {
         version = release(36) { minorApiLevel = 1 }
     }
 
     defaultConfig {
-        applicationId  = "com.openlauncher.app"
+        applicationId  = "com.lightlauncher.app"
         minSdk         = 21
         targetSdk      = 36
         versionCode    = 6
@@ -22,7 +22,10 @@ android {
             // Default signing config for normal device testing (restores app visibility)
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Debug key so the release APK installs directly; use your own key to publish
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -37,6 +40,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -62,15 +66,8 @@ dependencies {
     // DataStore
     implementation("androidx.datastore:datastore-preferences:1.1.7")
 
-    // Network — weather
-    implementation("com.squareup.retrofit2:retrofit:2.12.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.12.0")
-
     // Image loading
     implementation("io.coil-kt:coil-compose:2.7.0")
-
-    // Permissions
-    implementation("com.google.accompanist:accompanist-permissions:0.37.3")
 
     // Coroutines
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
@@ -78,5 +75,11 @@ dependencies {
     // JSON serialization
     implementation("com.google.code.gson:gson:2.13.1")
 
+    // Gate widget (Tuya cloud + QR pairing)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.google.zxing:core:3.5.3")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    testImplementation("junit:junit:4.13.2")
 }

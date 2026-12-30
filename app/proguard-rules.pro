@@ -1,3 +1,6 @@
 -keepattributes *Annotation*
--keep class com.openlauncher.app.data.** { *; }
--keep class com.openlauncher.app.model.** { *; }
+-keep class com.lightlauncher.app.data.** { *; }
+-keep class com.lightlauncher.app.model.** { *; }
+-keepattributes Signature
+-keep,allowobfuscation,allowshrinking class com.google.gson.reflect.TypeToken
+-keep,allowobfuscation,allowshrinking class * extends com.google.gson.reflect.TypeToken
