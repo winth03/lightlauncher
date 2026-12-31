@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lightlauncher.app.model.NavDestination
-import com.lightlauncher.app.ui.theme.LocalAccent
 import com.lightlauncher.app.ui.theme.MatteDockTint
 import com.lightlauncher.app.ui.theme.Radii
 
@@ -34,7 +33,6 @@ fun BottomBar(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val accent = LocalAccent.current
     // Compact floating dock: only as wide as its buttons, so the wallpaper shows around it
     Box(
         modifier = modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
@@ -55,7 +53,7 @@ fun BottomBar(
                 highlighted = currentDest == NavDestination.APP_LIBRARY
             ) { onNavigate(NavDestination.APP_LIBRARY) }
             BarButton(
-                Icons.Rounded.Tune, "Launcher", accent,
+                Icons.Rounded.Tune, "Options", Color.White,
                 highlighted = currentDest == NavDestination.SETTINGS
             ) { onNavigate(NavDestination.SETTINGS) }
             Box(Modifier.width(1.dp).height(40.dp).background(Color.White.copy(alpha = 0.16f)))

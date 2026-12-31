@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+private const val FACTORY_LAUNCHER = "com.android.launcher"
+
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
 
     private val settingsRepo = SettingsRepository(application)
@@ -240,6 +242,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun factoryTools(pm: android.content.pm.PackageManager): List<AppInfo> = runCatching {
+        val query = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(FACTORY_LAUNCHER)
+        pm.queryIntentActivities(query, 0).map {
+            AppInfo(
+                packageName = FACTORY_LAUNCHER + "/" + it.activityInfo.name,
+                appName = it.loadLabel(pm).toString(),
+                icon = it.loadIcon(pm),
+                isSystemApp = true,
+                canUninstall = false
+            )
+        }
+    }.getOrDefault(emptyList())
+
     fun loadInstalledApps() {
         // A change that arrives mid-load queues one more pass instead of being lost
         if (_appsLoading.value) {
@@ -248,27 +265,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         _appsLoading.value = true
         viewModelScope.launch {
-            val pm = getApplication<Application>().packageManager
+            val app = getApplication<Application>()
+            val pm = app.packageManager
+            val ownPackage = app.packageName
             val loaded = withContextIo {
-                // Only apps that can actually be opened from a launcher
+                // Only apps that can actually be opened from a launcher, never ourselves
                 pm.getInstalledApplications(0)
-                    .filter { pm.getLaunchIntentForPackage(it.packageName) != null }
+                    .filter {
+                        it.packageName != ownPackage &&
+                                pm.getLaunchIntentForPackage(it.packageName) != null
+                    }
                     .mapNotNull { appInfo ->
                         try {
                             val label = pm.getApplicationLabel(appInfo).toString()
                             if (label.isBlank()) return@mapNotNull null
+                            val flags = appInfo.flags
+                            val isSystemApp =
+                                (flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                            val isUpdatedSystemApp =
+                                (flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
                             AppInfo(
                                 packageName = appInfo.packageName,
                                 appName = label,
                                 icon = pm.getApplicationIcon(appInfo),
-                                isSystemApp =
-                                    (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
+                                isSystemApp = isSystemApp,
+                                // Uninstallable when user-installed, or an updated system app
+                                // (which can at least have its updates removed)
+                                canUninstall = !isSystemApp || isUpdatedSystemApp
                             )
                         } catch (_: Exception) {
                             null
                         }
                     }
                     .distinctBy { it.packageName }
+                    .let { apps ->
+                        // The factory launcher holds several tools (screen off, restart...),
+                        // each its own drawer icon, so list them one by one as "package/class"
+                        val tools = factoryTools(pm)
+                        if (tools.isEmpty()) apps
+                        else apps.filterNot { it.packageName == FACTORY_LAUNCHER } + tools
+                    }
                     .sortedBy { it.appName }
             }
             _apps.value = loaded
@@ -287,6 +323,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (packageName.isEmpty()) return
         val app = getApplication<Application>()
         val pm = app.packageManager
+        if ('/' in packageName) {
+            runCatching {
+                app.startActivity(
+                    Intent(Intent.ACTION_MAIN)
+                        .setClassName(packageName.substringBefore('/'), packageName.substringAfter('/'))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            }
+            return
+        }
         val intent = pm.getLaunchIntentForPackage(packageName)
             ?: pm.queryIntentActivities(
                 Intent(Intent.ACTION_MAIN).setPackage(packageName), 0
@@ -301,6 +347,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 app.startActivity(it)
             }
+        }
+    }
+
+    /** Opens the system app details screen for [packageName]. */
+    fun openAppInfo(key: String) {
+        val packageName = key.substringBefore('/')
+        if (packageName.isEmpty()) return
+        val app = getApplication<Application>()
+        runCatching {
+            app.startActivity(
+                Intent(
+                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:$packageName")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }
+    }
+
+    /** Launches the system uninstall confirmation for [packageName]. */
+    fun uninstallApp(packageName: String) {
+        if (packageName.isEmpty()) return
+        val app = getApplication<Application>()
+        runCatching {
+            app.startActivity(
+                Intent(
+                    Intent.ACTION_DELETE,
+                    android.net.Uri.parse("package:$packageName")
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
         }
     }
 

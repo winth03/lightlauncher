@@ -45,10 +45,10 @@ fun normalizedShortcuts(shortcuts: List<ShortcutConfig>): List<ShortcutConfig> =
     shortcuts.filter { it.packageName.isNotEmpty() }
 
 fun defaultHomeWidgets(): List<HomeWidget> = listOf(
-    HomeWidget("clock-1", WidgetType.CLOCK, gridX = 0, gridY = 0, spanX = 3, spanY = 1),
+    HomeWidget("clock-1", WidgetType.CLOCK, gridX = 0, gridY = 0, spanX = 3, spanY = 2),
     HomeWidget("shortcuts-1", WidgetType.SHORTCUTS, gridX = 3, gridY = 0, spanX = 3, spanY = 4),
     HomeWidget("wifi-1", WidgetType.WIFI, gridX = 0, gridY = 1, spanX = 3, spanY = 1),
-    HomeWidget("now-playing-1", WidgetType.NOW_PLAYING, gridX = 0, gridY = 2, spanX = 3, spanY = 2)
+    HomeWidget("now-playing-1", WidgetType.NOW_PLAYING, gridX = 0, gridY = 2, spanX = 3, spanY = 1)
 )
 
 fun newWidgetId(): String = UUID.randomUUID().toString()

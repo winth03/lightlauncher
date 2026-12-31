@@ -1,10 +1,22 @@
 package com.lightlauncher.app.ui.screen
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Popup
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,11 +37,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +57,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,8 +69,11 @@ import androidx.core.graphics.drawable.toBitmap
 import com.lightlauncher.app.model.AppInfo
 import com.lightlauncher.app.ui.components.matteSurface
 import com.lightlauncher.app.ui.components.pressScale
+import com.lightlauncher.app.ui.theme.Danger
 import com.lightlauncher.app.ui.theme.LocalAccent
+import com.lightlauncher.app.ui.theme.MatteDialogTint
 import com.lightlauncher.app.ui.theme.MattePaneTint
+import com.lightlauncher.app.ui.theme.Radii
 import com.lightlauncher.app.ui.theme.ScreenTitleStyle
 import com.lightlauncher.app.ui.theme.Spacing
 import com.lightlauncher.app.ui.theme.TextMuted
@@ -71,6 +91,8 @@ fun AppLibraryScreen(
     pickerShortcut: Boolean,
     pickerRadio: Boolean,
     onAppClick: (AppInfo) -> Unit,
+    onOpenAppInfo: (AppInfo) -> Unit,
+    onUninstallApp: (AppInfo) -> Unit,
     onShortcutSelect: (AppInfo) -> Unit,
     onRadioSelect: (AppInfo) -> Unit,
     onCancelPicker: () -> Unit,
@@ -81,6 +103,19 @@ fun AppLibraryScreen(
     var query by remember { mutableStateOf("") }
     var appFilter by remember { mutableStateOf(AppFilter.ALL) }
     var searchFocused by remember { mutableStateOf(false) }
+    var actionPackage by remember { mutableStateOf<String?>(null) }
+    val actionApp = actionPackage?.let { pkg -> apps.firstOrNull { it.packageName == pkg } }
+
+    // Close the action menu if the app disappears (e.g. uninstalled) or a picker starts
+    LaunchedEffect(actionPackage, apps, anyPickerMode) {
+        if (actionPackage != null && (anyPickerMode || actionApp == null)) {
+            actionPackage = null
+        }
+    }
+    // Also close it when the visible grid changes underneath the open menu
+    LaunchedEffect(query, appFilter) {
+        actionPackage = null
+    }
 
     val filtered = remember(apps, query, appFilter, anyPickerMode) {
         val byName = if (query.isBlank()) apps
@@ -250,46 +285,85 @@ fun AppLibraryScreen(
             return@Column
         }
 
+        // Lowest visible point of the list; the bottom dock starts below it
+        var listBottom by remember { mutableStateOf(0) }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 132.dp),
             contentPadding = PaddingValues(horizontal = Spacing.Xl, vertical = Spacing.Sm),
             horizontalArrangement = Arrangement.spacedBy(Spacing.Sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.Md),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { listBottom = it.boundsInWindow().bottom.toInt() }
         ) {
             items(filtered, key = { it.packageName }) { app ->
-                AppTile(
-                    app = app,
-                    onClick = {
-                        when {
-                            pickerRadio -> onRadioSelect(app)
-                            pickerShortcut -> onShortcutSelect(app)
-                            else -> onAppClick(app)
+                Box(Modifier.fillMaxWidth()) {
+                    AppTile(
+                        app = app,
+                        onClick = {
+                            when {
+                                pickerRadio -> onRadioSelect(app)
+                                pickerShortcut -> onShortcutSelect(app)
+                                else -> onAppClick(app)
+                            }
+                        },
+                        onLongClick = if (anyPickerMode) {
+                            null
+                        } else {
+                            { actionPackage = app.packageName }
                         }
+                    )
+                    if (!anyPickerMode) {
+                        AppContextMenu(
+                            expanded = actionPackage == app.packageName,
+                            canUninstall = app.canUninstall,
+                            listBottom = listBottom,
+                            onDismiss = {
+                                if (actionPackage == app.packageName) actionPackage = null
+                            },
+                            onOpenAppInfo = {
+                                actionPackage = null
+                                onOpenAppInfo(app)
+                            },
+                            onUninstall = {
+                                actionPackage = null
+                                onUninstallApp(app)
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppTile(
     app: AppInfo,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
     val accent = LocalAccent.current
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
         modifier = Modifier
+            .fillMaxWidth()
             .pressScale(interactionSource, pressedScale = 0.92f)
             .clip(TileShape)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = onLongClick?.let { action ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        action()
+                    }
+                }
             )
             .padding(vertical = 10.dp, horizontal = 8.dp)
     ) {
@@ -326,5 +400,89 @@ private fun AppTile(
             fontSize = 13.sp,
             lineHeight = 17.sp
         )
+    }
+}
+
+/** Compact context menu shown on app long-press, anchored to the pressed tile. */
+@Composable
+private fun AppContextMenu(
+    expanded: Boolean,
+    canUninstall: Boolean,
+    listBottom: Int,
+    onDismiss: () -> Unit,
+    onOpenAppInfo: () -> Unit,
+    onUninstall: () -> Unit
+) {
+    val accent = LocalAccent.current
+    if (!expanded) return
+    // A bare popup under the app tile, so the icon stays visible: no menu panel
+    Popup(
+        popupPositionProvider = BelowTileCentered(listBottom),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        // Only the outer corners are rounded, so two buttons read as one block
+        Row {
+            MenuTile(
+                Icons.Rounded.Info, "App info", accent,
+                shape = if (canUninstall) {
+                    RoundedCornerShape(topStart = Radii.Item, bottomStart = Radii.Item)
+                } else {
+                    RoundedCornerShape(Radii.Item)
+                },
+                onClick = onOpenAppInfo
+            )
+            if (canUninstall) {
+                MenuTile(
+                    Icons.Rounded.Delete, "Uninstall", Danger,
+                    shape = RoundedCornerShape(topEnd = Radii.Item, bottomEnd = Radii.Item),
+                    onClick = onUninstall
+                )
+            }
+        }
+    }
+}
+
+/** Centred horizontally on the tile and placed below it, or above when there is no room. */
+private class BelowTileCentered(private val listBottom: Int) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize
+    ): IntOffset {
+        val x = anchorBounds.left + (anchorBounds.width - popupContentSize.width) / 2
+        val below = anchorBounds.bottom
+        val limit = if (listBottom > 0) listBottom else windowSize.height
+        val y = if (below + popupContentSize.height <= limit) below
+        else anchorBounds.top - popupContentSize.height
+        return IntOffset(
+            x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)),
+            y.coerceAtLeast(0)
+        )
+    }
+}
+
+@Composable
+private fun MenuTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    color: androidx.compose.ui.graphics.Color,
+    shape: androidx.compose.ui.graphics.Shape,
+    onClick: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .size(96.dp)
+            .clip(shape)
+            // Opaque, so the apps underneath don't show through
+            .background(color.copy(alpha = 0.18f).compositeOver(MatteDialogTint.copy(alpha = 1f)))
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(44.dp))
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
 }

@@ -212,6 +212,8 @@ private fun LauncherShell(
                         pickerShortcut = shortcutPickerActive,
                         pickerRadio = isRadioPicker,
                         onAppClick = { app -> vm.launchApp(app.packageName) },
+                        onOpenAppInfo = { app -> vm.openAppInfo(app.packageName) },
+                        onUninstallApp = { app -> vm.uninstallApp(app.packageName) },
                         onShortcutSelect = { app -> vm.addShortcut(app) },
                         onRadioSelect = { app -> vm.assignPickerApp(app) },
                         onCancelPicker = { vm.cancelPicker() }

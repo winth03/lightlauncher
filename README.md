@@ -38,11 +38,13 @@ Long-press the home page to enter edit mode. From there you can:
 
 ### Bottom Bar
 
-A compact floating dock over the wallpaper with quick access to Apps, Launcher settings, and Android system settings.
+A compact floating dock over the wallpaper with quick access to Apps, launcher Options, and Android system settings.
 
 ### App Library
 
-Lists installed and system apps, including apps that head units sometimes hide. In picker mode it becomes a full-screen app selector for shortcuts and the radio app.
+Lists installed and system apps, including apps that head units sometimes hide. LightLauncher hides itself from the list, and apps from the factory launcher are split into individual tools where applicable (for example screen off and restart).
+
+Long-press any app to open its system **App info** screen or **Uninstall** it when supported. In picker mode the library becomes a full-screen app selector for shortcuts and the radio app.
 
 ### Settings
 
@@ -62,6 +64,7 @@ A short first-run flow introduces the single home page and widgets, then guides 
 - **Notification access / media control** — used to read active media sessions for Now Playing and radio mirroring.
 - **Fine location and nearby Wi-Fi devices** — used by the Wi-Fi widget to read the connected network name and status.
 - **Package query** — used to list installed apps.
+- **Uninstall confirmation** — used only to open the system uninstall prompt from the App Library.
 - **SAF document picker** — used to select a custom wallpaper image without broad storage permissions.
 - **Internet** — used only by the optional Gate widget to reach the Tuya cloud.
 
@@ -72,9 +75,3 @@ This project is open-source because it takes a community to make a launcher work
 1. Test on your hardware and report issues.
 2. Open a discussion for feature requests.
 3. Fork, branch, and submit a pull request.
-
-## Donate
-
-LightLauncher is free and open-source. If it is useful to you, donations are appreciated.
-
-[![Donate with PayPal](https://raw.githubusercontent.com/stefan-niedermann/paypal-donate-button/master/paypal-donate-button.png)](https://paypal.me/dw2lam)
